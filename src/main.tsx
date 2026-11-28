@@ -1,12 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
+import { HashRouter } from 'react-router-dom'
 import App from './App.tsx'
 
+// HashRouter: works on GitHub Pages / CDN (jsDelivr) without server rewrite
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter basename="/jlpt-n4">
+    <HashRouter>
       <App />
-    </BrowserRouter>
+    </HashRouter>
   </StrictMode>,
 )

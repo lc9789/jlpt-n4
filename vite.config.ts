@@ -1,8 +1,8 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// GitHub Pages project site: https://lc9789.github.io/jlpt-n4/
+// Relative base so the same build works on GitHub Pages and jsDelivr CDN
 export default defineConfig({
   plugins: [react()],
-  base: '/jlpt-n4/',
+  base: './',
 })
