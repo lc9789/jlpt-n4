@@ -2,6 +2,7 @@ import { NavLink, Route, Routes } from 'react-router-dom'
 import { AdjectivesPage } from './pages/AdjectivesPage'
 import { AdverbsPage } from './pages/AdverbsPage'
 import { AllWordsPage } from './pages/AllWordsPage'
+import { CustomListPage } from './pages/CustomListPage'
 import { VerbsPage } from './pages/VerbsPage'
 import './styles.css'
 
@@ -33,6 +34,9 @@ export default function App() {
           <NavLink to="/adverbs" className={navClass}>
             副词
           </NavLink>
+          <NavLink to="/custom" className={navClass}>
+            自选
+          </NavLink>
         </nav>
       </header>
 
@@ -42,6 +46,7 @@ export default function App() {
           <Route path="/verbs" element={<VerbsPage />} />
           <Route path="/adjectives" element={<AdjectivesPage />} />
           <Route path="/adverbs" element={<AdverbsPage />} />
+          <Route path="/custom" element={<CustomListPage />} />
         </Routes>
       </main>
     </div>

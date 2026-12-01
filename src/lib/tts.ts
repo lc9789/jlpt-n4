@@ -10,6 +10,7 @@ function audioUrlCandidates(text: string, lang: Lang): string[] {
       `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=ja&q=${q}`,
     ]
   }
+  // Prefer short Chinese clip for snappy back-to-back playback
   return [
     `https://dict.youdao.com/dictvoice?audio=${q}&le=zh`,
     `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=zh-CN&q=${q}`,
@@ -31,20 +32,68 @@ function pickVoice(langPrefix: string, preferNames: string[]): SpeechSynthesisVo
 }
 
 let currentAudio: HTMLAudioElement | null = null
+const preloadCache = new Map<string, HTMLAudioElement>()
 
 export function stopTtsAudio() {
   if (currentAudio) {
     currentAudio.pause()
+    currentAudio.onended = null
+    currentAudio.onerror = null
     currentAudio.src = ''
     currentAudio = null
   }
   window.speechSynthesis.cancel()
 }
 
-function playAudioUrl(url: string): Promise<boolean> {
+function cacheKey(text: string, lang: Lang) {
+  return `${lang}:${text}`
+}
+
+/** Warm remote audio in background so JA→ZH has almost no gap. */
+export function preloadSpeech(text: string, lang: Lang) {
+  const cleaned = text.trim().slice(0, 80)
+  if (!cleaned) return
+  const key = cacheKey(cleaned, lang)
+  if (preloadCache.has(key)) return
+
+  const url = audioUrlCandidates(cleaned, lang)[0]
+  const audio = new Audio()
+  audio.preload = 'auto'
+  audio.src = url
+  preloadCache.set(key, audio)
+  // Keep cache bounded
+  if (preloadCache.size > 40) {
+    const first = preloadCache.keys().next().value
+    if (first) preloadCache.delete(first)
+  }
+}
+
+function playCachedOrUrl(text: string, lang: Lang): Promise<boolean> {
+  const cleaned = text.trim().slice(0, 80)
+  if (!cleaned) return Promise.resolve(false)
+
+  const key = cacheKey(cleaned, lang)
+  const cached = preloadCache.get(key)
+  if (cached) {
+    preloadCache.delete(key)
+    return playElement(cached)
+  }
+
+  return (async () => {
+    for (const url of audioUrlCandidates(cleaned, lang)) {
+      const audio = new Audio()
+      audio.preload = 'auto'
+      audio.src = url
+      const ok = await playElement(audio)
+      if (ok) return true
+    }
+    return false
+  })()
+}
+
+function playElement(audio: HTMLAudioElement): Promise<boolean> {
   return new Promise((resolve) => {
     stopTtsAudio()
-    const audio = new Audio()
     currentAudio = audio
     let settled = false
 
@@ -57,31 +106,32 @@ function playAudioUrl(url: string): Promise<boolean> {
 
     audio.onended = () => finish(true)
     audio.onerror = () => finish(false)
-    audio.src = url
 
-    void audio
-      .play()
-      .then(() => {
-        // If metadata never arrives, treat as failure
+    // If already loaded enough, play immediately
+    const start = () => {
+      void audio.play().then(() => {
         window.setTimeout(() => {
           if (!settled && (!Number.isFinite(audio.duration) || audio.duration === 0)) {
             audio.pause()
             finish(false)
           }
-        }, 3500)
-      })
-      .catch(() => finish(false))
-  })
-}
+        }, 2500)
+      }).catch(() => finish(false))
+    }
 
-async function playRemoteAudio(text: string, lang: Lang): Promise<boolean> {
-  const cleaned = text.trim().slice(0, 80)
-  if (!cleaned) return false
-  for (const url of audioUrlCandidates(cleaned, lang)) {
-    const ok = await playAudioUrl(url)
-    if (ok) return true
-  }
-  return false
+    if (audio.readyState >= 2) start()
+    else {
+      const onReady = () => {
+        audio.removeEventListener('canplay', onReady)
+        start()
+      }
+      audio.addEventListener('canplay', onReady)
+      // Fallback if canplay never fires
+      window.setTimeout(() => {
+        if (!settled) start()
+      }, 800)
+    }
+  })
 }
 
 function speakBrowser(text: string, lang: 'ja-JP' | 'zh-CN'): Promise<void> {
@@ -89,7 +139,7 @@ function speakBrowser(text: string, lang: 'ja-JP' | 'zh-CN'): Promise<void> {
     const utter = new SpeechSynthesisUtterance(text)
     utter.lang = lang
     if (lang === 'ja-JP') {
-      utter.rate = 0.85
+      utter.rate = 0.92
       const voice = pickVoice('ja', [
         'Kyoko',
         'O-ren',
@@ -100,7 +150,7 @@ function speakBrowser(text: string, lang: 'ja-JP' | 'zh-CN'): Promise<void> {
       ])
       if (voice) utter.voice = voice
     } else {
-      utter.rate = 0.95
+      utter.rate = 1.05
       const voice = pickVoice('zh', [
         'Tingting',
         'Ting-Ting',
@@ -118,14 +168,18 @@ function speakBrowser(text: string, lang: 'ja-JP' | 'zh-CN'): Promise<void> {
 }
 
 export async function speakJapanese(text: string): Promise<void> {
-  const ok = await playRemoteAudio(text, 'ja')
+  const ok = await playCachedOrUrl(text, 'ja')
   if (!ok) await speakBrowser(text, 'ja-JP')
 }
 
 export async function speakChinese(text: string): Promise<void> {
-  const cleaned = text.replace(/[…·・]/g, '，').trim()
+  // Keep meaning short for faster, smoother playback
+  const cleaned = text
+    .replace(/[…·・]/g, '，')
+    .split(/[，,、；;]/)[0]
+    ?.trim()
   if (!cleaned) return
-  const ok = await playRemoteAudio(cleaned, 'zh')
+  const ok = await playCachedOrUrl(cleaned, 'zh')
   if (!ok) await speakBrowser(cleaned, 'zh-CN')
 }
 

@@ -4,9 +4,9 @@
 
 ## 在线地址
 
-部署完成后访问：
+**https://symphonious-panda-b30f21.netlify.app**
 
-**https://lc9789.github.io/jlpt-n4/**
+（与 korea-trip 相同的 Netlify 部署）
 
 ## 本地开发
 

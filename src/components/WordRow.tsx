@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Word } from '../types'
 
 type Props = {
@@ -5,9 +6,10 @@ type Props = {
   word: Word
   active?: boolean
   onSpeak?: () => void
+  trailing?: ReactNode
 }
 
-export function WordRow({ index, word, active, onSpeak }: Props) {
+export function WordRow({ index, word, active, onSpeak, trailing }: Props) {
   const reading = word.reading || word.word
   const showKanji = word.reading && word.reading !== word.word
 
@@ -31,6 +33,7 @@ export function WordRow({ index, word, active, onSpeak }: Props) {
           <SpeakerIcon />
         </button>
       ) : null}
+      {trailing}
     </article>
   )
 }

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { speakChinese, speakJapanese, stopTtsAudio, warmVoices } from '../lib/tts'
+import { preloadSpeech, speakChinese, speakJapanese, stopTtsAudio, warmVoices } from '../lib/tts'
 
 export type SpeakItem = {
   id: string
   ja: string
   zh: string
+}
+
+function zhClip(text: string) {
+  return text.replace(/[…·・]/g, '，').split(/[，,、；;]/)[0]?.trim() || ''
 }
 
 export function useSpeechQueue() {
@@ -37,7 +41,7 @@ export function useSpeechQueue() {
     try {
       while (!cancelledRef.current) {
         while (pausedRef.current && !cancelledRef.current) {
-          await new Promise((r) => setTimeout(r, 120))
+          await new Promise((r) => setTimeout(r, 80))
         }
         if (cancelledRef.current) return
 
@@ -52,36 +56,42 @@ export function useSpeechQueue() {
         }
 
         const item = items[i]
+        const zh = zhClip(item.zh)
         setActiveId(item.id)
         setActiveIndex(i + 1)
         setPlaying(true)
+
+        // Prefetch Chinese (and next word Japanese) while current JA plays
+        preloadSpeech(zh, 'zh')
+        const next = items[i + 1]
+        if (next) {
+          preloadSpeech(next.ja, 'ja')
+          preloadSpeech(zhClip(next.zh), 'zh')
+        }
 
         await speakJapanese(item.ja)
         if (cancelledRef.current) return
 
         while (pausedRef.current && !cancelledRef.current) {
-          await new Promise((r) => setTimeout(r, 120))
+          await new Promise((r) => setTimeout(r, 80))
         }
         if (cancelledRef.current) return
 
-        await new Promise((r) => setTimeout(r, 200))
+        // Tiny beat only — Chinese should already be preloaded
+        await new Promise((r) => setTimeout(r, 40))
+        if (cancelledRef.current) return
+
+        await speakChinese(zh)
         if (cancelledRef.current) return
 
         while (pausedRef.current && !cancelledRef.current) {
-          await new Promise((r) => setTimeout(r, 120))
-        }
-        if (cancelledRef.current) return
-
-        await speakChinese(item.zh)
-        if (cancelledRef.current) return
-
-        while (pausedRef.current && !cancelledRef.current) {
-          await new Promise((r) => setTimeout(r, 120))
+          await new Promise((r) => setTimeout(r, 80))
         }
         if (cancelledRef.current) return
 
         indexRef.current += 1
-        await new Promise((r) => setTimeout(r, 240))
+        // Short gap between words
+        await new Promise((r) => setTimeout(r, 90))
       }
     } finally {
       runningRef.current = false
@@ -115,6 +125,12 @@ export function useSpeechQueue() {
       setQueueLength(items.length)
       setPaused(false)
       setActiveIndex(0)
+
+      // Prefetch first item immediately
+      const first = items[0]
+      preloadSpeech(first.ja, 'ja')
+      preloadSpeech(zhClip(first.zh), 'zh')
+
       void speakNext()
     },
     [speakNext],

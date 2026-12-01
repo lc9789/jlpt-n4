@@ -256,7 +256,7 @@ a {
 
 .word-row {
   display: grid;
-  grid-template-columns: 36px 1fr auto;
+  grid-template-columns: 36px 1fr auto auto;
   gap: 8px;
   align-items: center;
   padding: 7px 10px;
@@ -357,6 +357,81 @@ a {
 
 .icon-btn:hover {
   background: rgba(26, 79, 138, 0.08);
+}
+
+.icon-btn.danger-btn {
+  color: var(--danger);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.empty-hint {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  padding: 48px 16px;
+  color: var(--ink-soft);
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: rgba(255, 252, 246, 0.7);
+}
+
+.empty-hint p {
+  margin: 0;
+}
+
+.pick-row {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 4px;
+  align-items: center;
+  padding-left: 8px;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(213, 203, 184, 0.7);
+  background: transparent;
+}
+
+.pick-row:last-child {
+  border-bottom: 0;
+}
+
+.pick-row.is-picked {
+  background: rgba(26, 79, 138, 0.1);
+}
+
+.pick-row .word-row {
+  border-bottom: 0;
+  background: transparent;
+  box-shadow: none;
+  padding-left: 4px;
+}
+
+.pick-word {
+  min-width: 0;
+}
+
+.check {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.check.on {
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
 .status {
